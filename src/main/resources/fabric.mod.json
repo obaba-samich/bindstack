@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "bindstack",
+  "version": "${version}",
+  "name": "BindStack",
+  "description": "A better Key Binds screen: search, conflicts, several binds per action, key combos, presets, MaLiLib hotkeys and a visual keyboard.",
+  "authors": ["obabasamich"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.obabasamich.bindstack.BindStack"],
+    "modmenu": ["io.github.obabasamich.bindstack.compat.ModMenuCompat"]
+  },
+  "mixins": ["bindstack.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}"
+  },
+  "suggests": {
+    "modmenu": "*",
+    "malilib": "*"
+  }
+}
