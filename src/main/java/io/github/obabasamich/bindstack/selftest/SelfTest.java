@@ -11,6 +11,7 @@ import io.github.obabasamich.bindstack.game.Presets;
 import io.github.obabasamich.bindstack.gui.BindStackScreen;
 import io.github.obabasamich.bindstack.mixin.InputInvokers;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -143,7 +144,9 @@ public final class SelfTest {
         InputConstants.Key key = Keys.get(name);
         InputInvokers keyboard = (InputInvokers) client.keyboardHandler;
         //? if >=1.21.9 {
-        KeyEvent event = new KeyEvent(key.getValue(), 0, modifiers);
+        // Letters have their own character as the key code; some mods look at it
+        String letter = name.substring(name.lastIndexOf('.') + 1);
+        KeyEvent event = new KeyEvent(key.getValue(), letter.length() == 1 ? letter.charAt(0) : 0, modifiers);
         //? if >=26.3 {
         // MaLiLib notes held keys from the raw SDL event, which comes before this
         if (Hotkeys.MALILIB != null) {
@@ -238,7 +241,13 @@ public final class SelfTest {
 
     private static void steps() {
         var options = client.options;
-        until("title screen", () -> screen() instanceof TitleScreen && !loading());
+        until("title screen", () -> {
+            // Other mods can greet you with a screen of their own on the first start
+            if (waited > 60 && !loading() && screen() != null && !(screen() instanceof TitleScreen)) {
+                show(new TitleScreen());
+            }
+            return screen() instanceof TitleScreen && !loading();
+        });
         test("the Key Binds screen is replaced", () -> {
             show(new KeyBindsScreen(screen(), options));
             check(screen() instanceof BindStackScreen, "got " + screen());
@@ -364,7 +373,7 @@ public final class SelfTest {
         });
         until("inventory closed", () -> screen() == null);
         test("nothing is held", () -> check(!options.keyJump.isDown() && !options.keyDrop.isDown(), "something is stuck"));
-        if (Hotkeys.MALILIB != null) {
+        if (FabricLoader.getInstance().isModLoaded("litematica")) {
             malilib();
         }
         test("clashes", () -> {
