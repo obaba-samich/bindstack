@@ -24,6 +24,11 @@ public final class HeldKeys {
         return down.containsKey(key);
     }
 
+    /** Whether any key holds the action. */
+    public boolean holds(String action) {
+        return down.values().stream().anyMatch(actions -> actions.contains(action));
+    }
+
     /** The actions this key started when it was pressed. */
     public Set<String> targets(String key) {
         return down.getOrDefault(key, Set.of());
