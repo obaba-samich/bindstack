@@ -28,10 +28,10 @@ public final class Conflicts {
             }
         }
         Map<String, List<Action>> out = new LinkedHashMap<>();
-        for (List<Action> users : byCombo.values()) {
+        byCombo.forEach((combo, users) -> {
             for (Action a : users) {
                 for (Action b : users) {
-                    if (a != b && clash(a, b)) {
+                    if (a != b && clash(a, b, combo.key)) {
                         List<Action> others = out.computeIfAbsent(a.id(), k -> new ArrayList<>());
                         if (!others.contains(b)) {
                             others.add(b);
@@ -39,13 +39,15 @@ public final class Conflicts {
                     }
                 }
             }
-        }
+        });
         return out;
     }
 
-    public static boolean clash(Action a, Action b) {
-        // A mod that ships two actions on one key means it
-        boolean intended = a.isDefault() && b.isDefault() && a.owner().equals(b.owner());
+    private static boolean clash(Action a, Action b, String key) {
+        // A mod that ships two actions on one key means it. MaLiLib mods also ship modifiers and mouse buttons that only
+        // matter together with something else, such as holding Litematica's tool
+        boolean helper = (a.isMalilib() || b.isMalilib()) && (Modifiers.token(key) != null || key.matches("key\\.mouse\\.(left|right|middle)"));
+        boolean intended = a.isDefault() && b.isDefault() && (helper || a.owner().equals(b.owner()));
         return !intended && a.context().overlaps(b.context());
     }
 }

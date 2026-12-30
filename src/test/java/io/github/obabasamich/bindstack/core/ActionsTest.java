@@ -13,7 +13,7 @@ class ActionsTest {
             implements Action {
         @Override
         public boolean isMalilib() {
-            return false;
+            return owner.equals("litematica");
         }
 
         @Override
@@ -58,6 +58,15 @@ class ActionsTest {
     void untouchedDefaultsOfOneModAreIntended() {
         assertEquals(Set.of(), clashes(action("a", "x", Context.GAME, true, G), action("b", "x", Context.GAME, true, G)));
         assertEquals(Set.of("a", "b"), clashes(action("a", "x", Context.GAME, true, G), action("b", "y", Context.GAME, true, G)));
+    }
+
+    @Test
+    void malilibModifiersAndMouseButtonsWorkAlongsideOtherBinds() {
+        for (String key : List.of("key.keyboard.left.shift", "key.mouse.left")) {
+            assertEquals(Set.of(), clashes(action("a", "litematica", Context.GAME, true, Bind.of(key)), action("b", "minecraft", Context.GAME, true, Bind.of(key))));
+            assertEquals(Set.of("a", "b"), clashes(action("a", "litematica", Context.GAME, false, Bind.of(key)), action("b", "minecraft", Context.GAME, true, Bind.of(key))));
+        }
+        assertEquals(Set.of("a", "b"), clashes(action("a", "litematica", Context.GAME, true, G), action("b", "minecraft", Context.GAME, true, G)));
     }
 
     private static List<String> search(String query, Action... actions) {
