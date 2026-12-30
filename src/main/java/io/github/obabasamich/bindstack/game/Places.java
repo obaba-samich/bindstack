@@ -2,6 +2,7 @@ package io.github.obabasamich.bindstack.game;
 
 import io.github.obabasamich.bindstack.BindStack;
 import io.github.obabasamich.bindstack.core.Settings;
+import io.github.obabasamich.bindstack.gui.BindStackScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
@@ -44,8 +45,11 @@ public final class Places {
 
     public static void tick(Minecraft client) {
         // Wait until the loading screen is gone
-        if (message != null && client.player != null && client.gui.screen() == null) {
+        if (message != null && client.player != null && BindStackScreen.current() == null) {
+            //? if >=26.1 {
             client.player.sendOverlayMessage(message);
+            //?} else
+            /*client.player.displayClientMessage(message, true);*/
             message = null;
         }
     }

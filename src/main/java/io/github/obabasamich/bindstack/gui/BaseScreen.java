@@ -12,7 +12,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** A screen whose drawing and mouse input look the same on every Minecraft version. */
-abstract class BaseScreen extends Screen {
+public abstract class BaseScreen extends Screen {
     static final int LEFT = InputConstants.MOUSE_BUTTON_LEFT;
     static final int RIGHT = InputConstants.MOUSE_BUTTON_RIGHT;
 
@@ -32,7 +32,7 @@ abstract class BaseScreen extends Screen {
 
     abstract boolean scrolled(double x, double y, double amount);
 
-    static void open(Screen screen) {
+    public static void open(Screen screen) {
         //? if >=26.2 {
         Minecraft.getInstance().gui.setScreen(screen);
         //?} else
@@ -46,7 +46,12 @@ abstract class BaseScreen extends Screen {
         /*return Minecraft.getInstance().screen;*/
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+    *///?} elif >=26.1 {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);

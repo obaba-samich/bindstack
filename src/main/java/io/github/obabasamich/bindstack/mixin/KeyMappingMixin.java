@@ -21,9 +21,11 @@ import java.util.List;
 
 @Mixin(KeyMapping.class)
 public abstract class KeyMappingMixin {
-    //? if >=1.21.9 {
+    //? if >=1.21.11 {
     @Inject(method = "<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILnet/minecraft/client/KeyMapping$Category;I)V", at = @At("RETURN"))
-    //?} else {
+    //?} elif >=1.21.9 {
+    /*@Inject(method = "<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILnet/minecraft/client/KeyMapping$Category;)V", at = @At("RETURN"))
+    *///?} else {
     /*@Inject(method = "<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILjava/lang/String;)V", at = @At("RETURN"))
     *///?}
     private void bindstack$created(CallbackInfo ci) {
@@ -82,7 +84,7 @@ public abstract class KeyMappingMixin {
     }
     *///?}
 
-    //? if >=26.3 {
+    //? if >=26.2 {
     @Inject(method = "matches(Lcom/mojang/blaze3d/platform/InputConstants$Key;)Z", at = @At("HEAD"), cancellable = true)
     private void bindstack$matchesKey(InputConstants.Key key, CallbackInfoReturnable<Boolean> cir) {
         bindstack$matches(key, cir);

@@ -11,7 +11,6 @@ import io.github.obabasamich.bindstack.game.Presets;
 import io.github.obabasamich.bindstack.gui.BindStackScreen;
 import io.github.obabasamich.bindstack.mixin.InputInvokers;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -33,8 +32,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 /**
  * Tries the mod out in the real game: presses keys the way the window does, checks what they trigger, clicks through
@@ -144,9 +146,7 @@ public final class SelfTest {
         InputConstants.Key key = Keys.get(name);
         InputInvokers keyboard = (InputInvokers) client.keyboardHandler;
         //? if >=1.21.9 {
-        // Letters have their own character as the key code; some mods look at it
-        String letter = name.substring(name.lastIndexOf('.') + 1);
-        KeyEvent event = new KeyEvent(key.getValue(), letter.length() == 1 ? letter.charAt(0) : 0, modifiers);
+        KeyEvent event = new KeyEvent(key.getValue(), 0, modifiers/*? if >=26.4 {*//*, false*//*?}*/);
         //? if >=26.3 {
         // MaLiLib notes held keys from the raw SDL event, which comes before this
         if (Hotkeys.MALILIB != null) {
@@ -189,9 +189,17 @@ public final class SelfTest {
         *///?}
     }
 
+    private static boolean isVisible(AbstractWidget widget) {
+        //? if >=26.4 {
+        /*return widget.isVisible();
+        *///?} else {
+        return widget.visible;
+        //?}
+    }
+
     private static void clickButton(String text) {
         for (GuiEventListener child : screen().children()) {
-            if (child instanceof AbstractWidget widget && widget.visible && widget.getMessage().getString().equals(text)) {
+            if (child instanceof AbstractWidget widget && isVisible(widget) && widget.getMessage().getString().equals(text)) {
                 check(widget.active, text + " is greyed out");
                 click(widget.getX() + widget.getWidth() / 2.0, widget.getY() + widget.getHeight() / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
                 return;
@@ -373,7 +381,7 @@ public final class SelfTest {
         });
         until("inventory closed", () -> screen() == null);
         test("nothing is held", () -> check(!options.keyJump.isDown() && !options.keyDrop.isDown(), "something is stuck"));
-        if (FabricLoader.getInstance().isModLoaded("litematica")) {
+        if (malilibMenu().isPresent()) {
             malilib();
         }
         test("clashes", () -> {
@@ -391,10 +399,16 @@ public final class SelfTest {
         until("closed", () -> screen() == null);
     }
 
+    /** Litematica's menu if it is there, since its hotkey only answers to its own keybind object, or MaLiLib's. */
+    private static Optional<GameAction> malilibMenu() {
+        return Stream.of("openguimainmenu", "openguiconfigs")
+                .flatMap(name -> Hotkeys.all().stream().filter(a -> a.isMalilib() && a.id().toLowerCase(Locale.ROOT).contains(name))).findFirst();
+    }
+
     private static void malilib() {
         String[] opened = {null};
         test("an extra bind opens a MaLiLib menu", () -> {
-            GameAction menu = Hotkeys.all().stream().filter(a -> a.isMalilib() && a.id().toLowerCase(java.util.Locale.ROOT).contains("openguimainmenu")).findFirst().orElseThrow();
+            GameAction menu = malilibMenu().orElseThrow();
             opened[0] = menu.id();
             List<Bind> binds = new ArrayList<>(menu.binds());
             check(!binds.isEmpty(), "no default bind on " + menu.id());

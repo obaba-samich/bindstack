@@ -21,7 +21,7 @@ final class Categories {
     }
 
     static boolean isDebug(KeyMapping mapping) {
-        //? if >=1.21.9 {
+        //? if >=1.21.11 {
         // The debug key itself works like any other key
         var debug = net.minecraft.client.Minecraft.getInstance().options;
         return mapping.getCategory() == KeyMapping.Category.DEBUG && mapping != debug.keyDebugOverlay && mapping != debug.keyDebugModifier;
