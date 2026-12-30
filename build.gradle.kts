@@ -8,6 +8,7 @@ val minecraft = name.substringBeforeLast('-')
 val deps = Properties().apply { rootProject.file("gradle/mc/$minecraft.properties").reader().use(::load) }
 fun dep(key: String): String = deps.getProperty(key) ?: error("gradle/mc/$minecraft.properties has no $key")
 val javaVersion = dep("java").toInt()
+val extraMods = (project.findProperty("extraMods") as String?)?.let { fileTree(it) { include("*.jar") }.files } ?: emptySet()
 
 version = "${rootProject.property("mod_version")}+$minecraft"
 group = rootProject.property("maven_group").toString()
@@ -29,7 +30,10 @@ dependencies {
     minecraft("com.mojang:minecraft:$minecraft")
     implementation("net.fabricmc:fabric-loader:${dep("fabric_loader")}")
     implementation("net.fabricmc.fabric-api:fabric-api:${dep("fabric_api")}")
-    productionRuntimeMods("net.fabricmc.fabric-api:fabric-api:${dep("fabric_api")}")
+    // Unless the extra mods bring their own: these separate modules would win over a newer Fabric API
+    if (extraMods.none { it.name.startsWith("fabric-api-") }) {
+        productionRuntimeMods("net.fabricmc.fabric-api:fabric-api:${dep("fabric_api")}")
+    }
     compileOnly("com.terraformersmc:modmenu:${dep("modmenu")}")
     compileOnly("maven.modrinth:malilib:${dep("malilib")}")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
@@ -48,8 +52,8 @@ tasks.withType<JavaCompile>().configureEach { options.release = javaVersion }
 // The self-test on the built jar, in a production-like launch (scripts/selftest.sh runs it headless)
 tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runSelfTest") {
     mods.from(tasks.named("jar"))
-    (project.findProperty("extraMods") as String?)?.let { mods.from(fileTree(it) { include("*.jar") }) }
+    mods.from(extraMods)
     jvmArgs.add("-Dbindstack.selftest=true")
-    runDir = rootProject.layout.projectDirectory.dir("run/$minecraft")
+    runDir = rootProject.layout.projectDirectory.dir("run/${project.findProperty("runName") ?: minecraft}")
     useXVFB = false
 }
