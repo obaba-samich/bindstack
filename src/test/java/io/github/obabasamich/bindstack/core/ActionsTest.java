@@ -1,0 +1,106 @@
+package io.github.obabasamich.bindstack.core;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ActionsTest {
+    record Fake(String id, String name, String category, String owner, String ownerName, Context context, List<Bind> binds, boolean isDefault)
+            implements Action {
+        @Override
+        public boolean isMalilib() {
+            return false;
+        }
+
+        @Override
+        public String label(Bind bind) {
+            StringBuilder out = new StringBuilder();
+            bind.held().forEach(h -> out.append(h).append(" + "));
+            return out + bind.key().substring(bind.key().lastIndexOf('.') + 1);
+        }
+    }
+
+    static Fake action(String id, String owner, Context context, boolean isDefault, Bind... binds) {
+        return new Fake(id, id, "Category", owner, owner, context, List.of(binds), isDefault);
+    }
+
+    static final Bind G = Bind.of("key.keyboard.g"), CTRL_G = Bind.of("key.keyboard.g", "ctrl"), F = Bind.of("key.keyboard.f");
+
+    static Set<String> clashes(Action... actions) {
+        return Conflicts.of(List.of(actions)).keySet();
+    }
+
+    @Test
+    void sameKeyClashesButACombiDoesNot() {
+        assertEquals(Set.of("a", "b"), clashes(action("a", "x", Context.GAME, false, G), action("b", "y", Context.GAME, false, F, G)));
+        assertEquals(Set.of(), clashes(action("a", "x", Context.GAME, false, G), action("b", "y", Context.GAME, false, CTRL_G)));
+    }
+
+    @Test
+    void eitherSideOfAModifierClashes() {
+        Bind left = new Bind(List.of("key.keyboard.left.control"), "key.keyboard.g");
+        assertEquals(Set.of("a", "b"), clashes(action("a", "x", Context.GAME, false, CTRL_G), action("b", "y", Context.ANY, false, left)));
+    }
+
+    @Test
+    void contextsThatNeverOverlapDoNotClash() {
+        assertEquals(Set.of(), clashes(action("a", "x", Context.GAME, false, G), action("b", "x", Context.DEBUG, false, G)));
+        assertEquals(Set.of(), clashes(action("a", "x", Context.GAME, false, G), action("b", "y", Context.GUI, false, G)));
+        assertEquals(Set.of("a", "b"), clashes(action("a", "x", Context.ANY, false, G), action("b", "y", Context.GUI, false, G)));
+        assertEquals(Set.of("a", "b"), clashes(action("a", "x", Context.DEBUG, false, G), action("b", "x", Context.DEBUG, false, G)));
+    }
+
+    @Test
+    void untouchedDefaultsOfOneModAreIntended() {
+        assertEquals(Set.of(), clashes(action("a", "x", Context.GAME, true, G), action("b", "x", Context.GAME, true, G)));
+        assertEquals(Set.of("a", "b"), clashes(action("a", "x", Context.GAME, true, G), action("b", "y", Context.GAME, true, G)));
+    }
+
+    private static List<String> search(String query, Action... actions) {
+        List<Action> all = List.of(actions);
+        var conflicts = Conflicts.of(all);
+        List<String> out = new ArrayList<>();
+        for (Action a : all) {
+            if (Search.parse(query).matches(a, conflicts.containsKey(a.id()))) out.add(a.id());
+        }
+        return out;
+    }
+
+    @Test
+    void searchFindsNamesModsAndKeys() {
+        Fake open = new Fake("open", "Open Menu", "Hotkeys", "litematica", "Litematica", Context.GAME, List.of(CTRL_G), false);
+        Fake jump = new Fake("jump", "Jump", "Movement", "minecraft", "Minecraft", Context.GAME, List.of(Bind.of("key.keyboard.space")), true);
+        Fake none = new Fake("none", "Nothing Here", "Misc", "minecraft", "Minecraft", Context.GAME, List.of(), true);
+        assertEquals(List.of("open"), search("OPEN", open, jump, none));
+        assertEquals(List.of("open"), search("lite menu", open, jump, none));
+        assertEquals(List.of("jump", "none"), search("mod:minecraft", open, jump, none));
+        assertEquals(List.of("jump"), search("mod:minecraft cat:move", open, jump, none));
+        assertEquals(List.of("open"), search("key:g", open, jump, none));
+        assertEquals(List.of("open"), search("key:ctrl+g", open, jump, none));
+        assertEquals(List.of(), search("key:s", open, jump, none));
+        assertEquals(List.of("jump"), search("key:spa", open, jump, none));
+        assertEquals(List.of("none"), search("is:unbound", open, jump, none));
+        assertEquals(List.of("open"), search("is:changed", open, jump, none));
+        assertEquals(List.of("none"), search("\"nothing here\"", open, jump, none));
+        assertEquals(List.of("open", "jump", "none"), search("   ", open, jump, none));
+        assertEquals(List.of(), search("weird:thing", open, jump, none));
+        assertEquals(List.of("open", "jump", "none"), search("key:", open, jump, none));
+    }
+
+    @Test
+    void sortsByNameAndKey() {
+        Fake b = action("b", "x", Context.GAME, true, F), a = action("a", "y", Context.GAME, true, G), c = action("c", "x", Context.GAME, true);
+        List<Fake> list = new ArrayList<>(List.of(b, a, c));
+        list.sort(SortOrder.NAME.comparator());
+        assertEquals(List.of(a, b, c), list);
+        list.sort(SortOrder.NAME_REVERSED.comparator());
+        assertEquals(List.of(c, b, a), list);
+        // Unbound actions go last
+        list.sort(SortOrder.KEY.comparator());
+        assertEquals(List.of(b, a, c), list);
+    }
+}
