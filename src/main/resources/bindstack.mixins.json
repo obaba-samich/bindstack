@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.obabasamich.bindstack.mixin",
+  "plugin": "io.github.obabasamich.bindstack.mixin.Plugin",
+  "compatibilityLevel": "JAVA_${java}",
+  "client": [
+    "InputInvokers",
+    "KeyMappingAccessor",
+    "KeyMappingMixin",
+    "KeybindMultiMixin",
+    "KeyboardHandlerMixin",
+    "MouseHandlerMixin",
+    "OptionsSubScreenAccessor",
+    "SetScreenMixin",
+    "ToggleKeyMappingAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
