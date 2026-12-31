@@ -41,7 +41,7 @@ class SettingsTest {
         Files.writeString(file, "{ \"sort\": \"NOPE\", \"binds\": null, \"places\": {\"a\": null}, \"showDebug\": true }");
         Settings settings = Settings.load(file);
         assertTrue(settings.showDebug);
-        assertEquals(SortOrder.CATEGORY, settings.sort);
+        assertEquals(SortOrder.MOD, settings.sort);
         assertTrue(settings.binds.isEmpty() && settings.places.isEmpty());
     }
 

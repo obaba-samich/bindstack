@@ -2,6 +2,7 @@ package io.github.obabasamich.bindstack.gui;
 
 import io.github.obabasamich.bindstack.core.Action;
 import io.github.obabasamich.bindstack.core.Bind;
+import io.github.obabasamich.bindstack.core.Groups;
 import io.github.obabasamich.bindstack.core.Search;
 import io.github.obabasamich.bindstack.core.SortOrder;
 import io.github.obabasamich.bindstack.game.Binds;
@@ -28,8 +29,8 @@ final class BindsTab implements Tab {
         ALL, CONFLICTS, UNBOUND, CHANGED
     }
 
-    private static final int CHIP = 16, RESET_WIDTH = 36, GAP = 3;
-    // Groups the player folded, until the game closes
+    private static final int CHIP = 16, RESET_WIDTH = 36, GAP = 3, MOD_HEIGHT = 18, CATEGORY_HEIGHT = 15;
+    // Mods and categories the player folded, until the game closes
     private static final Set<String> FOLDED = new HashSet<>();
 
     /** A small button in a row: a bind, add, or reset. */
@@ -41,8 +42,19 @@ final class BindsTab implements Tab {
         }
     }
 
-    /** An action, or a group title when there is no action. Positions count from the top of the list. */
-    private record Row(String group, int count, GameAction action, int y, int height, List<Chip> chips) {
+    /** The title of a mod, or of one of its categories. */
+    private record Title(String owner, String category, String text, int count) {
+        boolean isMod() {
+            return category.isEmpty();
+        }
+
+        String key() {
+            return owner + "/" + category;
+        }
+    }
+
+    /** An action or a title; the other one is null. Positions count from the top of the list. */
+    private record Row(Title title, GameAction action, int y, int height, List<Chip> chips) {
     }
 
     private final BindStackScreen screen;
@@ -138,42 +150,61 @@ final class BindsTab implements Tab {
                 list.add(action);
             }
         }
-        SortOrder sort = Binds.settings().sort;
-        if (sort.comparator() != null) {
-            list.sort(sort.comparator());
-        }
         shown = list;
-        // Groups keep the order in which they first appear
         rows = new ArrayList<>();
-        java.util.Map<String, List<GameAction>> groups = new java.util.LinkedHashMap<>();
-        for (GameAction action : list) {
-            String group = switch (sort) {
-                case CATEGORY -> action.category().equals(action.ownerName()) ? action.category() : action.ownerName() + ": " + action.category();
-                case MOD -> action.ownerName();
-                default -> "";
-            };
-            groups.computeIfAbsent(group, k -> new ArrayList<>()).add(action);
-        }
+        SortOrder sort = Binds.settings().sort;
         int y = 0;
-        for (var group : groups.entrySet()) {
-            if (!group.getKey().isEmpty()) {
-                rows.add(new Row(group.getKey(), group.getValue().size(), null, y, 18, List.of()));
-                y += 18;
-                // A search looks into folded groups too
-                if (FOLDED.contains(group.getKey()) && query.isBlank()) {
-                    continue;
-                }
+        if (sort.comparator() == null) {
+            for (Groups.Mod<GameAction> mod : Groups.of(list)) {
+                y = addMod(mod, y);
             }
-            for (GameAction action : group.getValue()) {
-                Row row = layout(action, y);
-                rows.add(row);
-                y += row.height;
-            }
+        } else {
+            list.sort(sort.comparator());
+            y = addActions(list, y);
         }
         scroll.layout(screen.width - MARGIN - Scroll.BAR, top, bottom - top, y);
         confirmReset = false;
         reset.setMessage(shown.size() == model.actions.size() ? Component.translatable("bindstack.reset_all") : Component.translatable("bindstack.reset_shown", shown.size()));
         reset.active = shown.stream().anyMatch(action -> !action.isDefault());
+    }
+
+    private int addMod(Groups.Mod<GameAction> mod, int y) {
+        Title title = new Title(mod.owner(), "", mod.name(), mod.size());
+        y = addTitle(title, y, MOD_HEIGHT);
+        if (isFolded(title)) {
+            return y;
+        }
+        for (var category : mod.categories().entrySet()) {
+            // One category that says nothing new doesn't need a title
+            if (screen.model.hasCategories(mod.owner())) {
+                Title sub = new Title(mod.owner(), category.getKey(), category.getKey(), category.getValue().size());
+                y = addTitle(sub, y, CATEGORY_HEIGHT);
+                if (isFolded(sub)) {
+                    continue;
+                }
+            }
+            y = addActions(category.getValue(), y);
+        }
+        return y;
+    }
+
+    private int addTitle(Title title, int y, int height) {
+        rows.add(new Row(title, null, y, height, List.of()));
+        return y + height;
+    }
+
+    private int addActions(List<GameAction> actions, int y) {
+        for (GameAction action : actions) {
+            Row row = layout(action, y);
+            rows.add(row);
+            y += row.height;
+        }
+        return y;
+    }
+
+    // A search looks into folded groups too
+    private boolean isFolded(Title title) {
+        return query.isBlank() && FOLDED.contains(title.key());
     }
 
     private int right() {
@@ -211,7 +242,7 @@ final class BindsTab implements Tab {
         }
         chips.add(new Chip(right() - RESET_WIDTH - GAP - CHIP, y + 2, CHIP, "+", Chip.ADD));
         chips.add(new Chip(right() - RESET_WIDTH, y + 2, RESET_WIDTH, Component.translatable("controls.reset").getString(), Chip.RESET));
-        return new Row("", 0, action, y, line - y + CHIP + 2, chips);
+        return new Row(null, action, y, line - y + CHIP + 2, chips);
     }
 
     @Override
@@ -231,11 +262,7 @@ final class BindsTab implements Tab {
             }
             boolean hovered = inside && mouseY >= y && mouseY < y + row.height;
             if (row.action == null) {
-                boolean folded = FOLDED.contains(row.group) && query.isBlank();
-                g.fill(MARGIN, y + 1, right() - MARGIN, row.height - 2, hovered ? 0x60FFFFFF : 0x30FFFFFF);
-                g.text((folded ? "+ " : "- ") + Gfx.fit(row.group, right() - MARGIN - 50), MARGIN + 5, y + 5, YELLOW);
-                String count = String.valueOf(row.count);
-                g.text(count, right() - 5 - Gfx.width(count), y + 5, GREY);
+                drawTitle(g, row.title, y, row.height, hovered);
             } else {
                 drawAction(g, row, y, hovered, mouseX, mouseY - offset);
             }
@@ -245,6 +272,18 @@ final class BindsTab implements Tab {
         if (rows.isEmpty()) {
             g.centered(Component.translatable("bindstack.nothing").getString(), screen.width / 2, (top + bottom) / 2 - 4, GREY);
         }
+    }
+
+    private void drawTitle(Gfx g, Title title, int y, int height, boolean hovered) {
+        boolean mod = title.isMod();
+        int x = MARGIN + (mod ? 0 : 8), textY = y + (height - 8) / 2;
+        g.fill(x, y + 1, right() - x, height - 2, hovered ? 0x60FFFFFF : mod ? 0x38FFFFFF : 0x18FFFFFF);
+        if (mod) {
+            g.fill(x + 1, y + 3, 2, height - 6, screen.model.color(title.owner));
+        }
+        g.text((isFolded(title) ? "+ " : "- ") + Gfx.fit(title.text, right() - x - 50), x + (mod ? 7 : 5), textY, mod ? YELLOW : 0xFFD8D8D8);
+        String count = String.valueOf(title.count);
+        g.text(count, right() - 5 - Gfx.width(count), textY, GREY);
     }
 
     private void drawAction(Gfx g, Row row, int y, boolean hovered, int mouseX, int listY) {
@@ -309,8 +348,8 @@ final class BindsTab implements Tab {
                 continue;
             }
             if (row.action == null) {
-                if (query.isBlank() && !FOLDED.remove(row.group)) {
-                    FOLDED.add(row.group);
+                if (query.isBlank() && !FOLDED.remove(row.title.key())) {
+                    FOLDED.add(row.title.key());
                 }
                 refresh();
                 return true;

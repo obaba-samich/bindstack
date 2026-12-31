@@ -13,7 +13,6 @@
   "bindstack.show.unbound": "Unbound",
   "bindstack.show.changed": "Changed",
   "bindstack.sort": "Sort: %s",
-  "bindstack.sort.category": "Category",
   "bindstack.sort.name": "A-Z",
   "bindstack.sort.name_reversed": "Z-A",
   "bindstack.sort.key": "Key",

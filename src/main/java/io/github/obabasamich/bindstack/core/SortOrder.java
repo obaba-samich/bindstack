@@ -3,23 +3,22 @@ package io.github.obabasamich.bindstack.core;
 import java.util.Comparator;
 
 public enum SortOrder {
-    CATEGORY, NAME, NAME_REVERSED, KEY, MOD;
+    MOD, NAME, NAME_REVERSED, KEY;
 
     public SortOrder next() {
         return values()[(ordinal() + 1) % values().length];
     }
 
-    /** How to sort the list, or null for {@link #CATEGORY}, which keeps the game's own order. */
+    /** How to sort the list, or null for {@link #MOD}, which {@link Groups} takes care of. */
     public Comparator<Action> comparator() {
         Comparator<Action> name = Comparator.comparing(Action::name, String.CASE_INSENSITIVE_ORDER);
         return switch (this) {
-            case CATEGORY -> null;
+            case MOD -> null;
             case NAME -> name;
             case NAME_REVERSED -> name.reversed();
             case KEY -> Comparator.<Action, Boolean>comparing(action -> action.binds().isEmpty())
                     .thenComparing(action -> action.binds().isEmpty() ? "" : keyName(action), String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(name);
-            case MOD -> Comparator.comparing(Action::ownerName, String.CASE_INSENSITIVE_ORDER).thenComparing(name);
         };
     }
 

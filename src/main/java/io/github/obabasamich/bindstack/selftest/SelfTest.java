@@ -266,7 +266,7 @@ public final class SelfTest {
         picture("2-search");
         test("the + button adds a bind", () -> {
             // The only row left: + is the second button from the right
-            click(screen().width - 8 - 6 - 4 - 36 - 3 - 8, 54 + 18 + 10, InputConstants.MOUSE_BUTTON_LEFT);
+            click(screen().width - 8 - 6 - 4 - 36 - 3 - 8, 54 + 18 + 15 + 10, InputConstants.MOUSE_BUTTON_LEFT);
             press(CTRL);
         });
         picture("3-capture");
@@ -278,7 +278,7 @@ public final class SelfTest {
         });
         picture("4-combo");
         test("Escape drops an added bind and keeps the screen open", () -> {
-            click(screen().width - 8 - 6 - 4 - 36 - 3 - 8, 54 + 18 + 10, InputConstants.MOUSE_BUTTON_LEFT);
+            click(screen().width - 8 - 6 - 4 - 36 - 3 - 8, 54 + 18 + 15 + 10, InputConstants.MOUSE_BUTTON_LEFT);
             press("key.keyboard.escape");
             release("key.keyboard.escape");
             check(screen() instanceof BindStackScreen, "the screen closed");

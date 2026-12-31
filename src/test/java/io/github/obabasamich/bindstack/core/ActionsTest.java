@@ -112,4 +112,25 @@ class ActionsTest {
         list.sort(SortOrder.KEY.comparator());
         assertEquals(List.of(b, a, c), list);
     }
+
+    @Test
+    void groupsByModAndCategory() {
+        Fake jump = new Fake("jump", "Jump", "Movement", "minecraft", "Minecraft", Context.GAME, List.of(), true);
+        Fake drop = new Fake("drop", "Drop", "Inventory", "minecraft", "Minecraft", Context.GAME, List.of(), true);
+        Fake back = new Fake("back", "back", "Movement", "minecraft", "Minecraft", Context.GAME, List.of(), true);
+        Fake zoom = new Fake("zoom", "Zoom", "Misc", "zoom", "zoom", Context.GAME, List.of(), true);
+        Fake lite = new Fake("lite", "Menu", "Generic", "litematica", "Litematica", Context.GAME, List.of(), true);
+        var mods = Groups.of(List.of(zoom, jump, lite, drop, back));
+        assertEquals(List.of("Minecraft", "Litematica", "zoom"), mods.stream().map(Groups.Mod::name).toList());
+        assertEquals(List.of("Movement", "Inventory"), List.copyOf(mods.getFirst().categories().keySet()));
+        assertEquals(List.of(back, jump), mods.getFirst().categories().get("Movement"));
+        assertEquals(3, mods.getFirst().size());
+    }
+
+    @Test
+    void oldSortSettingFallsBackToMods() {
+        assertNull(SortOrder.MOD.comparator());
+        assertEquals(SortOrder.MOD, new Settings().sort);
+        assertNull(new com.google.gson.Gson().fromJson("\"CATEGORY\"", SortOrder.class));
+    }
 }

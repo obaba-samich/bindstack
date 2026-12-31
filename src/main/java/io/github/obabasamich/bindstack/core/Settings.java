@@ -16,7 +16,7 @@ import java.util.TreeMap;
 public final class Settings {
     public boolean showMalilib = true;
     public boolean showDebug = false;
-    public SortOrder sort = SortOrder.CATEGORY;
+    public SortOrder sort = SortOrder.MOD;
     /** Whether presets can be shared through the clipboard and files. */
     public boolean sharing = true;
     /** Whether joining a place loads its preset. */
@@ -51,7 +51,7 @@ public final class Settings {
 
     // Gson leaves out what it doesn't know and accepts nulls
     private void repair() {
-        sort = sort == null ? SortOrder.CATEGORY : sort;
+        sort = sort == null ? SortOrder.MOD : sort;
         preset = Objects.requireNonNullElse(preset, "");
         fallback = Objects.requireNonNullElse(fallback, "");
         places = clean(places);
