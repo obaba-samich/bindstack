@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static io.github.obabasamich.bindstack.gui.BindStackScreen.*;
 
@@ -54,7 +55,7 @@ final class BindsTab implements Tab {
     }
 
     /** An action or a title; the other one is null. Positions count from the top of the list. */
-    private record Row(Title title, GameAction action, int y, int height, List<Chip> chips) {
+    private record Row(Title title, Action action, int y, int height, List<Chip> chips) {
     }
 
     private final BindStackScreen screen;
@@ -62,7 +63,7 @@ final class BindsTab implements Tab {
     private String query = "";
     private Show show = Show.ALL;
     private List<Row> rows = List.of();
-    private List<GameAction> shown = List.of();
+    private List<Action> shown = List.of();
     private Button reset;
     private boolean confirmReset;
     private int top, bottom;
@@ -127,8 +128,8 @@ final class BindsTab implements Tab {
         }
         screen.files(() -> {
             Binds.PRESETS.backup(Presets.current(Binds.settings().preset));
-            shown.forEach(GameAction::reset);
-            screen.commit(shown.stream().anyMatch(GameAction::isMalilib));
+            resettable().forEach(GameAction::reset);
+            screen.commit(shown.stream().anyMatch(Action::isMalilib));
             screen.say(GREEN, "bindstack.was_reset");
         });
     }
@@ -137,8 +138,8 @@ final class BindsTab implements Tab {
     public void refresh() {
         Model model = screen.model;
         Search search = Search.parse(query);
-        List<GameAction> list = new ArrayList<>();
-        for (GameAction action : model.actions) {
+        List<Action> list = new ArrayList<>();
+        for (Action action : model.actions) {
             boolean conflict = model.conflicts.containsKey(action.id());
             boolean wanted = switch (show) {
                 case ALL -> true;
@@ -155,7 +156,7 @@ final class BindsTab implements Tab {
         SortOrder sort = Binds.settings().sort;
         int y = 0;
         if (sort.comparator() == null) {
-            for (Groups.Mod<GameAction> mod : Groups.of(list)) {
+            for (Groups.Mod<Action> mod : Groups.of(list)) {
                 y = addMod(mod, y);
             }
         } else {
@@ -164,11 +165,16 @@ final class BindsTab implements Tab {
         }
         scroll.layout(screen.width - MARGIN - Scroll.BAR, top, bottom - top, y);
         confirmReset = false;
-        reset.setMessage(shown.size() == model.actions.size() ? Component.translatable("bindstack.reset_all") : Component.translatable("bindstack.reset_shown", shown.size()));
-        reset.active = shown.stream().anyMatch(action -> !action.isDefault());
+        long count = resettable().count();
+        reset.setMessage(shown.size() == model.actions.size() ? Component.translatable("bindstack.reset_all") : Component.translatable("bindstack.reset_shown", count));
+        reset.active = resettable().anyMatch(action -> !action.isDefault());
     }
 
-    private int addMod(Groups.Mod<GameAction> mod, int y) {
+    private Stream<GameAction> resettable() {
+        return shown.stream().filter(GameAction.class::isInstance).map(GameAction.class::cast);
+    }
+
+    private int addMod(Groups.Mod<Action> mod, int y) {
         Title title = new Title(mod.owner(), "", mod.name(), mod.size());
         y = addTitle(title, y, MOD_HEIGHT);
         if (isFolded(title)) {
@@ -193,8 +199,8 @@ final class BindsTab implements Tab {
         return y + height;
     }
 
-    private int addActions(List<GameAction> actions, int y) {
-        for (GameAction action : actions) {
+    private int addActions(List<Action> actions, int y) {
+        for (Action action : actions) {
             Row row = layout(action, y);
             rows.add(row);
             y += row.height;
@@ -216,7 +222,7 @@ final class BindsTab implements Tab {
     }
 
     // Binds go from left to right after the name and wrap; add and reset stay at the right edge
-    private Row layout(GameAction action, int y) {
+    private Row layout(Action action, int y) {
         List<Chip> chips = new ArrayList<>();
         int left = MARGIN + nameWidth(), edge = right() - CHIP - RESET_WIDTH - 2 * GAP;
         int x = left, line = y + 2;
@@ -240,8 +246,10 @@ final class BindsTab implements Tab {
             chips.add(new Chip(x, line, width, label, i));
             x += width + GAP;
         }
-        chips.add(new Chip(right() - RESET_WIDTH - GAP - CHIP, y + 2, CHIP, "+", Chip.ADD));
-        chips.add(new Chip(right() - RESET_WIDTH, y + 2, RESET_WIDTH, Component.translatable("controls.reset").getString(), Chip.RESET));
+        if (!action.isViewOnly()) {
+            chips.add(new Chip(right() - RESET_WIDTH - GAP - CHIP, y + 2, CHIP, "+", Chip.ADD));
+            chips.add(new Chip(right() - RESET_WIDTH, y + 2, RESET_WIDTH, Component.translatable("controls.reset").getString(), Chip.RESET));
+        }
         return new Row(null, action, y, line - y + CHIP + 2, chips);
     }
 
@@ -287,7 +295,7 @@ final class BindsTab implements Tab {
     }
 
     private void drawAction(Gfx g, Row row, int y, boolean hovered, int mouseX, int listY) {
-        GameAction action = row.action;
+        Action action = row.action;
         Model model = screen.model;
         if (hovered) {
             g.fill(MARGIN, y, right() - MARGIN, row.height, 0x20FFFFFF);
@@ -306,19 +314,24 @@ final class BindsTab implements Tab {
             boolean capturing = target != null && target.action().id().equals(action.id()) && target.index() == chip.index;
             boolean bound = chip.index >= 0 && chip.index < binds.size();
             List<Action> clashes = bound ? model.conflicts(action, binds.get(chip.index)) : List.of();
-            boolean enabled = chip.index != Chip.RESET || !action.isDefault();
+            boolean enabled = !action.isViewOnly() && (chip.index != Chip.RESET || !action.isDefault());
             int border = capturing ? YELLOW : !clashes.isEmpty() ? RED : over && enabled ? WHITE : 0xFF606060;
-            g.fill(chip.x, chipY, chip.width, CHIP, over && enabled ? 0xFF505050 : 0xFF303030);
-            g.outline(chip.x, chipY, chip.width, CHIP, border);
-            int color = capturing ? YELLOW : !enabled ? 0xFF606060 : chip.index < 0 || bound ? WHITE : GREY;
+            // A bind that can only be looked at is just text, so it doesn't look like a button
+            if (!action.isViewOnly()) {
+                g.fill(chip.x, chipY, chip.width, CHIP, over && enabled ? 0xFF505050 : 0xFF303030);
+            }
+            if (!action.isViewOnly() || !clashes.isEmpty()) {
+                g.outline(chip.x, chipY, chip.width, CHIP, border);
+            }
+            int color = action.isViewOnly() ? action.isListening() ? 0xFFC8C8C8 : 0xFF808080 : capturing ? YELLOW : !enabled ? 0xFF606060 : chip.index < 0 || bound ? WHITE : GREY;
             g.centered(Gfx.fit(chip.label, chip.width - 4), chip.x + chip.width / 2, chipY + 4, color);
             if (over && !capturing) {
-                g.tooltip(chipTooltip(chip, bound, clashes));
+                g.tooltip(chipTooltip(action, chip, bound, clashes));
             }
         }
     }
 
-    private static List<Component> chipTooltip(Chip chip, boolean bound, List<Action> clashes) {
+    private static List<Component> chipTooltip(Action action, Chip chip, boolean bound, List<Action> clashes) {
         if (chip.index == Chip.ADD) {
             return List.of(Component.translatable("bindstack.add"));
         }
@@ -330,7 +343,10 @@ final class BindsTab implements Tab {
             lines.add(Component.translatable("bindstack.also_used").withStyle(ChatFormatting.RED));
             clashes.stream().limit(8).forEach(other -> lines.add(Component.literal(other.name() + " (" + other.ownerName() + ")")));
         }
-        lines.add(Component.translatable(bound ? "bindstack.chip.help" : "bindstack.chip.set").withStyle(ChatFormatting.GRAY));
+        if (!action.isListening()) {
+            lines.add(Component.translatable("bindstack.module_off"));
+        }
+        lines.add(Component.translatable(action.isViewOnly() ? "bindstack.view_only" : bound ? "bindstack.chip.help" : "bindstack.chip.set").withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
@@ -355,8 +371,8 @@ final class BindsTab implements Tab {
                 return true;
             }
             for (Chip chip : row.chips) {
-                if (chip.contains(x, listY)) {
-                    chipClicked(row.action, chip, button);
+                if (chip.contains(x, listY) && row.action instanceof GameAction action) {
+                    chipClicked(action, chip, button);
                     return true;
                 }
             }

@@ -1,6 +1,8 @@
 package io.github.obabasamich.bindstack.game;
 
 import io.github.obabasamich.bindstack.compat.MalilibCompat;
+import io.github.obabasamich.bindstack.compat.MeteorCompat;
+import io.github.obabasamich.bindstack.core.Action;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -29,7 +31,7 @@ public final class Hotkeys {
     private Hotkeys() {
     }
 
-    /** In the order the game shows them: key mappings by category, then MaLiLib's by mod. */
+    /** The ones that can be changed, in the order the game shows them: key mappings by category, then MaLiLib's by mod. */
     public static List<GameAction> all() {
         KeyMapping[] mappings = Minecraft.getInstance().options.keyMappings.clone();
         Arrays.sort(mappings);
@@ -41,6 +43,11 @@ public final class Hotkeys {
             out.addAll(MALILIB.actions());
         }
         return out;
+    }
+
+    /** Those of other systems that are only shown. Presets and resetting leave them alone. */
+    public static List<Action> viewOnly() {
+        return MeteorCompat.actions();
     }
 
     /** Makes changed binds work and saves them. */

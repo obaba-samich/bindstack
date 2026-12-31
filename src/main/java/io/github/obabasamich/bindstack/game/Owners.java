@@ -60,7 +60,7 @@ public final class Owners {
             }
         }
         for (String creator : creators) {
-            String mod = CLASS_OWNERS.computeIfAbsent(creator, Owners::ofClass);
+            String mod = ofClass(creator);
             if (!mod.isEmpty()) {
                 return mod;
             }
@@ -80,7 +80,12 @@ public final class Owners {
         return !id.equals("java") && !id.equals("fabricloader") && FabricLoader.getInstance().isModLoaded(id);
     }
 
-    private static String ofClass(String name) {
+    /** The mod that contains a class, or empty. */
+    public static String ofClass(String name) {
+        return CLASS_OWNERS.computeIfAbsent(name, Owners::findClass);
+    }
+
+    private static String findClass(String name) {
         if (name.startsWith("net.minecraft.") || name.startsWith("com.mojang.") || name.startsWith("net.fabricmc.") || name.startsWith("knot")) {
             return "";
         }

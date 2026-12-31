@@ -11,6 +11,7 @@ import io.github.obabasamich.bindstack.game.Presets;
 import io.github.obabasamich.bindstack.gui.BindStackScreen;
 import io.github.obabasamich.bindstack.mixin.InputInvokers;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -384,6 +385,9 @@ public final class SelfTest {
         if (malilibMenu().isPresent()) {
             malilib();
         }
+        if (FabricLoader.getInstance().isModLoaded("meteor-client")) {
+            meteor();
+        }
         test("clashes", () -> {
             Binds.settings().showDebug = true;
             Presets.load("Jumpy");
@@ -393,10 +397,72 @@ public final class SelfTest {
             clickButton("Show: All");
         });
         picture("8-conflicts");
+
         test("keyboard with debug keys", () -> clickButton("Keyboard"));
         picture("9-keyboard-all");
         test("the screen closes", () -> clickButton("Done"));
         until("closed", () -> screen() == null);
+    }
+
+    private static void search(String text) {
+        screen().children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.EditBox)
+                .map(c -> (net.minecraft.client.gui.components.EditBox) c).findFirst().orElseThrow().setValue(text);
+    }
+
+    private static void openBinds() {
+        show(new BindStackScreen(null));
+        // Greyed out when that tab is still open from last time
+        screen().children().stream().filter(c -> c instanceof Button b && b.active && b.getMessage().getString().equals("Binds")).findFirst()
+                .ifPresent(b -> clickButton("Binds"));
+    }
+
+    private static void meteorBind(String module, String key, int modifiers) throws ReflectiveOperationException {
+        Class<?> modules = Class.forName("meteordevelopment.meteorclient.systems.modules.Modules");
+        Object found = modules.getMethod("get", String.class).invoke(modules.getMethod("get").invoke(null), module);
+        Object keybind = found.getClass().getField("keybind").get(found);
+        keybind.getClass().getMethod("set", boolean.class, int.class, int.class).invoke(keybind, true, Keys.get(key).getValue(), modifiers);
+    }
+
+    private static List<String> meteorBinds(String module) {
+        return Hotkeys.viewOnly().stream().filter(a -> a.id().equals("meteor:" + module)).flatMap(a -> a.binds().stream()).map(Bind::toString).toList();
+    }
+
+    private static void meteor() {
+        test("Meteor's keybinds are listed", () -> {
+            check(meteorBinds("kill-aura").isEmpty(), "a module without a key is listed");
+            meteorBind("kill-aura", "key.keyboard.k", CTRL_BIT);
+            meteorBind("flight", "key.keyboard.space", 0);
+            check(meteorBinds("kill-aura").equals(List.of("ctrl+key.keyboard.k")), "kill aura is " + meteorBinds("kill-aura"));
+            check(meteorBinds("flight").equals(List.of("key.keyboard.space")), "flight is " + meteorBinds("flight"));
+            Hotkeys.viewOnly().forEach(a -> BindStack.LOGGER.info("Meteor: {} / {} / {} = {}", a.owner(), a.category(), a.name(), a.binds()));
+            check(!io.github.obabasamich.bindstack.compat.MeteorCompat.warned, "some keybinds can't be read");
+            check(Hotkeys.viewOnly().stream().map(a -> a.id()).distinct().count() == Hotkeys.viewOnly().size(), "two binds share an id");
+            check(Hotkeys.viewOnly().stream().allMatch(a -> a.binds().stream().noneMatch(b -> b.key().endsWith("-1"))), "a key that isn't one");
+            check(Hotkeys.all().stream().noneMatch(a -> a.id().startsWith("meteor:")), "presets would save them");
+        });
+        test("search for them", () -> {
+            openBinds();
+            search("mod:meteor flight");
+        });
+        test("clicking one changes nothing", () -> {
+            int name = Math.max(100, (screen().width - 16) * 2 / 5);
+            click(8 + name + 10, 54 + 18 + 15 + 10, InputConstants.MOUSE_BUTTON_LEFT);
+            press(H);
+            release(H);
+            click(8 + name + 10, 54 + 18 + 15 + 10, InputConstants.MOUSE_BUTTON_RIGHT);
+            check(meteorBinds("flight").equals(List.of("key.keyboard.space")), "flight is " + meteorBinds("flight"));
+            search("mod:meteor");
+        });
+        picture("m1-meteor");
+        test("the space bar clashes with jumping", () -> {
+            bind(client.options.keyJump, "key.keyboard.space");
+            openBinds();
+            search("key:space is:conflict");
+        });
+        picture("m2-meteor-clash");
+        test("on the keyboard", () -> clickButton("Keyboard"));
+        picture("m3-meteor-keyboard");
+        test("done with Meteor", () -> show(null));
     }
 
     /** Litematica's menu if it is there, since its hotkey only answers to its own keybind object, or MaLiLib's. */
@@ -436,7 +502,10 @@ public final class SelfTest {
         until("the menu again", () -> screen() != null && screen().getClass().getName().startsWith("fi.dy.masa."));
         test("back to the game", () -> {
             release(CTRL);
-            show(null);
+            openBinds();
+            search("is:malilib");
         });
+        picture("m0-malilib");
+        test("close the list", () -> show(null));
     }
 }

@@ -69,6 +69,30 @@ class ActionsTest {
         assertEquals(Set.of("a", "b"), clashes(action("a", "litematica", Context.GAME, true, G), action("b", "minecraft", Context.GAME, true, G)));
     }
 
+    record Shown(Fake action, boolean isListening) implements Action {
+        public String id() { return action.id(); }
+        public String name() { return action.name(); }
+        public String category() { return action.category(); }
+        public String owner() { return action.owner(); }
+        public String ownerName() { return action.ownerName(); }
+        public Context context() { return action.context(); }
+        public List<Bind> binds() { return action.binds(); }
+        public boolean isDefault() { return action.isDefault(); }
+        public boolean isMalilib() { return false; }
+        public boolean isViewOnly() { return true; }
+        public String label(Bind bind) { return action.label(bind); }
+    }
+
+    @Test
+    void viewOnlyBindsClashWhileTheyDoSomething() {
+        Fake jump = action("jump", "minecraft", Context.GAME, true, G), module = action("module", "meteor-client", Context.GAME, false, G);
+        assertEquals(Set.of("jump", "module"), clashes(jump, new Shown(module, true)));
+        assertEquals(Set.of(), clashes(jump, new Shown(module, false)));
+        // Meteor's own default modifiers are helpers, like MaLiLib's
+        Bind alt = Bind.of("key.keyboard.left.alt");
+        assertEquals(Set.of(), clashes(action("a", "x", Context.GAME, true, alt), new Shown(action("b", "meteor-client", Context.GAME, true, alt), true)));
+    }
+
     private static List<String> search(String query, Action... actions) {
         List<Action> all = List.of(actions);
         var conflicts = Conflicts.of(all);

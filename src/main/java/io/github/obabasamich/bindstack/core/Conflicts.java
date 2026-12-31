@@ -44,10 +44,10 @@ public final class Conflicts {
     }
 
     private static boolean clash(Action a, Action b, String key) {
-        // A mod that ships two actions on one key means it. MaLiLib mods also ship modifiers and mouse buttons that only
-        // matter together with something else, such as holding Litematica's tool
-        boolean helper = (a.isMalilib() || b.isMalilib()) && (Modifiers.token(key) != null || key.matches("key\\.mouse\\.(left|right|middle)"));
+        // A mod that ships two actions on one key means it. MaLiLib mods and Meteor also ship modifiers and mouse buttons
+        // that only matter together with something else, such as holding Litematica's tool
+        boolean helper = (a.isMalilib() || b.isMalilib() || a.isViewOnly() || b.isViewOnly()) && (Modifiers.token(key) != null || key.matches("key\\.mouse\\.(left|right|middle)"));
         boolean intended = a.isDefault() && b.isDefault() && (helper || a.owner().equals(b.owner()));
-        return !intended && a.context().overlaps(b.context());
+        return !intended && a.isListening() && b.isListening() && a.context().overlaps(b.context());
     }
 }

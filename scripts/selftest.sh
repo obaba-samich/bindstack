@@ -12,7 +12,7 @@ failed=0
 for target in "${targets[@]}"; do
     name="${RUN_NAME:-$target}"
     dir="run/$name"
-    rm -rf "$dir/saves" "$dir/config" "$dir/screenshots" "$dir/options.txt" "$dir/logs" "$dir/bindstack-selftest.txt"
+    rm -rf "$dir/saves" "$dir/config" "$dir/screenshots" "$dir/options.txt" "$dir/meteor-client" "$dir/logs" "$dir/bindstack-selftest.txt"
     mkdir -p "$dir"
     [ -n "${CONFIG:-}" ] && cp -r "$CONFIG" "$dir/config"
     printf 'onboardAccessibility:false\nsoundCategory_master:0.0\ntutorialStep:none\njoinedFirstServer:true\nskipMultiplayerWarning:true\nguiScale:2\nrenderDistance:2\nmaxFps:30\npauseOnLostFocus:false\n' > "$dir/options.txt"

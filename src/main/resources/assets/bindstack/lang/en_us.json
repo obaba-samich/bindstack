@@ -31,6 +31,8 @@
   "bindstack.also_used": "Also used by:",
   "bindstack.chip.help": "Click to change, right-click to remove",
   "bindstack.chip.set": "Click to set. Esc cancels",
+  "bindstack.module_off": "Does nothing while this module is off",
+  "bindstack.view_only": "Only shown here. Change it in Meteor's own menu",
   "bindstack.free": "Free",
   "bindstack.fixed": "Used by Minecraft, can't be changed",
   "bindstack.free_count": "%s free keys",

@@ -6,7 +6,6 @@ import io.github.obabasamich.bindstack.core.Conflicts;
 import io.github.obabasamich.bindstack.core.Context;
 import io.github.obabasamich.bindstack.core.Settings;
 import io.github.obabasamich.bindstack.game.Binds;
-import io.github.obabasamich.bindstack.game.GameAction;
 import io.github.obabasamich.bindstack.game.Hotkeys;
 import io.github.obabasamich.bindstack.game.Owners;
 import io.github.obabasamich.bindstack.game.Presets;
@@ -21,7 +20,7 @@ import java.util.Set;
 
 /** Every action as of the last change, so drawing a frame doesn't have to ask the game again. */
 final class Model {
-    List<GameAction> actions = List.of();
+    List<Action> actions = List.of();
     Map<String, List<Action>> conflicts = Map.of();
     boolean hasDebug;
     boolean presetModified;
@@ -31,7 +30,8 @@ final class Model {
 
     void refresh() {
         Settings settings = Binds.settings();
-        List<GameAction> all = Hotkeys.all();
+        List<Action> all = new ArrayList<>(Hotkeys.all());
+        all.addAll(Hotkeys.viewOnly());
         hasDebug = all.stream().anyMatch(action -> action.context() == Context.DEBUG);
         actions = all.stream().filter(action -> (settings.showMalilib || !action.isMalilib()) && (settings.showDebug || action.context() != Context.DEBUG)).toList();
         conflicts = Conflicts.of(actions);
@@ -41,8 +41,8 @@ final class Model {
         Map<String, Set<String>> categories = new HashMap<>();
         all.forEach(action -> categories.computeIfAbsent(action.owner(), k -> new HashSet<>()).add(action.category()));
         withCategories = new HashSet<>();
-        for (GameAction action : all) {
-            if (action.isMalilib() || categories.get(action.owner()).size() > 1) {
+        for (Action action : all) {
+            if (action.isMalilib() || action.isViewOnly() || categories.get(action.owner()).size() > 1) {
                 withCategories.add(action.owner());
             }
         }
